@@ -17,6 +17,7 @@ export const en = {
   noKitchen: "Add a kitchen first, then plan its menu.",
   emptyDay: "No dishes",
   readOnly: "You can view this menu. Only this kitchen's team can change it.",
+  readOnlyLibrary: "Dishes are shared by all kitchens. Only the administrator can add or change them.",
 };
 
 export const id: typeof en = {
@@ -34,6 +35,7 @@ export const id: typeof en = {
   noKitchen: "Tambahkan dapur dulu, lalu susun menunya.",
   emptyDay: "Belum ada masakan",
   readOnly: "Anda dapat melihat menu ini. Hanya tim dapur ini yang bisa mengubahnya.",
+  readOnlyLibrary: "Daftar masakan dipakai bersama oleh semua dapur. Hanya administrator yang bisa menambah atau mengubahnya.",
 };
 
 export function useDishesStrings() {

@@ -33,7 +33,7 @@ export const en = {
   badIngredient: "unknown ingredient",
   badDate: "date must be yyyy-mm-dd",
   badPrice: "price must be a number above 0",
-  readOnlyPrices: "Only the administrator or a Kopdes manager can change prices.",
+  readOnlyPrices: "Prices are shared by all kitchens and cooperatives. Only the administrator can change them.",
 };
 
 export const id: typeof en = {
@@ -67,7 +67,7 @@ export const id: typeof en = {
   badIngredient: "bahan tidak dikenal",
   badDate: "tanggal harus yyyy-mm-dd",
   badPrice: "harga harus angka di atas 0",
-  readOnlyPrices: "Hanya administrator atau pengelola Kopdes yang bisa mengubah harga.",
+  readOnlyPrices: "Harga dipakai bersama oleh semua dapur dan koperasi. Hanya administrator yang bisa mengubahnya.",
 };
 
 export function useFoodStrings() {

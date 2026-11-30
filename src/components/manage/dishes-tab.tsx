@@ -49,6 +49,7 @@ function DishLibrary() {
       hint={s.count(data.dishes.length)}
       action={canEditLibrary && !adding ? <AddButton onClick={() => setEditing("")} label={s.addDish} testId="add-dish" /> : undefined}
     >
+      {!canEditLibrary ? <p className="text-sm text-muted">{s.readOnlyLibrary}</p> : null}
       {adding ? <DishForm onDone={() => setEditing(null)} /> : null}
       {data.dishes.length === 0 ? (
         <EmptyList />

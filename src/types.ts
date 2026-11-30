@@ -337,6 +337,7 @@ export type ChatKind =
   | "decline_ack"
   | "reminder"
   | "payment"
+  | "status"
   | "reply"
   | "info";
 

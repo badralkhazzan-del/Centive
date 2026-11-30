@@ -56,7 +56,10 @@ test("guest: open the platform, send offers, answer on a phone, see it live", as
   // Kopdes on the laptop: eggs are short; send offers.
   await laptop.goto("/kopdes");
   const eggs = laptop.getByTestId("board-card-eggs");
-  await expect(eggs).toHaveAttribute("data-coverage", "62");
+  // The exact percentage depends on where the Christmas holiday week falls in the 4-week window, so read it.
+  const before = (await eggs.getAttribute("data-coverage")) ?? "";
+  expect(Number(before)).toBeGreaterThan(50);
+  expect(Number(before)).toBeLessThan(80);
   await laptop.getByTestId("send-offers-eggs").click();
   await expect(eggs).toContainText(/Offered|Ditawarkan/);
   await expect.poll(async () => eggOffer((await (await laptop.request.get("/api/data")).json()) as Data)?.farmerId).toBeTruthy();
@@ -69,7 +72,7 @@ test("guest: open the platform, send offers, answer on a phone, see it live", as
 
   // The laptop's board moves without a reload.
   await laptop.goto("/kopdes");
-  await expect(eggs).not.toHaveAttribute("data-coverage", "62", { timeout: 15_000 });
+  await expect(eggs).not.toHaveAttribute("data-coverage", before, { timeout: 15_000 });
 
   // A second visitor gets a fresh copy: none of the first visitor's offers.
   const otherCtx = await browser.newContext();

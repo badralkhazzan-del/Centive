@@ -116,6 +116,68 @@ describe("Repository commands (sample region flows)", () => {
     expect(next.chat.filter((m) => m.kind === "payment" && m.textId.includes(batch.id))).toHaveLength(2);
   });
 
+  it("tells the farmer the whole story: offer, reply, delivery, kitchen paid, payment, thanks", () => {
+    let data = seed();
+    const made = cmd.createBatch(data, NOW, {
+      kopdesId: "kd-sumbangsari",
+      kitchenId: "k-sumbang-1",
+      ingredientId: "eggs",
+      farmerIds: ["f-darto", "f-sri"],
+      kg: 70,
+      grade: "A",
+      coldChainChecked: true,
+      harvestDate: "2026-10-26",
+      plannedDeliveryDate: "2026-10-27",
+    });
+    data = cmd.receiveBatch(made.data, NOW, made.batch.id, { receivedChecked: true, coldChainChecked: true, receivedBy: "x" }).data;
+    const status = () => data.chat.filter((m) => m.kind === "status");
+    expect(status()).toHaveLength(2); // one "received and checked" message per farmer
+    expect(status()[0].textEn).toContain("received and checked");
+    data = cmd.markKitchenPaid(data, NOW, made.batch.id);
+    expect(status()).toHaveLength(4);
+    expect(status().at(-1)!.textEn).toContain("the kitchen has paid the Kopdes");
+    data = cmd.markFarmersPaid(data, NOW, made.batch.id);
+    const paid = data.chat.find((m) => m.kind === "payment" && m.farmerId === "f-darto" && m.textId.includes(made.batch.id))!;
+    expect(paid.buttons?.map((b) => b.value)).toEqual(["ack"]);
+    data = cmd.chatReply(data, NOW, paid.id, "ack");
+    expect(data.chat.at(-1)).toMatchObject({ from: "farmer", kind: "reply" });
+    expect(data.chat.find((m) => m.id === paid.id)!.answered).toBe(true);
+  });
+
+  it("pays farmers in proportion to what each committed, and the shares add up", () => {
+    const data = seed();
+    const { data: withBatch, batch } = cmd.createBatch(data, NOW, {
+      kopdesId: "kd-sumbangsari",
+      kitchenId: "k-sumbang-1",
+      ingredientId: "eggs",
+      farmerIds: ["f-darto", "f-sri"], // both committed eggs in week 1: 50 and 75 kg
+      kg: 125,
+      grade: "A",
+      coldChainChecked: true,
+      harvestDate: "2026-10-30",
+      plannedDeliveryDate: "2026-11-03",
+    });
+    expect(batch.week).toBe(1);
+    const shares = cmd.batchShares(withBatch, batch, 3_500_000);
+    expect(shares.get("f-darto")).toEqual({ kg: 50, amountRp: 1_400_000 });
+    expect(shares.get("f-sri")).toEqual({ kg: 75, amountRp: 2_100_000 });
+    // Rounding to Rp 100 never loses money.
+    const odd = cmd.batchShares(withBatch, batch, 3_333_300);
+    expect([...odd.values()].reduce((s, x) => s + x.amountRp, 0)).toBe(3_333_300);
+  });
+
+  it("accepts a typed partial amount such as 8 kg, and never more than the offer", () => {
+    let data = cmd.sendOffers(seed(), NOW, "kd-sumbangsari", "eggs").data;
+    const offer = data.chat.find((m) => m.farmerId === "f-darto" && m.kind === "offer")!;
+    data = cmd.chatReply(data, NOW, offer.id, "2");
+    const ask = data.chat.find((m) => m.kind === "ask_partial")!;
+    expect(ask.textEn).toContain("type the amount");
+    const typed = cmd.chatReply(data, NOW, ask.id, "8");
+    expect(typed.commitments.find((c) => c.id === ask.commitmentId)!.kgPerWeek).toBe(8);
+    const tooMuch = cmd.chatReply(data, NOW, ask.id, "999");
+    expect(tooMuch.commitments.find((c) => c.id === ask.commitmentId)!.kgPerWeek).toBe(50);
+  });
+
   it("asks members without consent before sending them offers", () => {
     const r = cmd.inviteMoreFarmers(seed(), NOW, "kd-karangmulya", "chicken");
     expect(r.invited).toEqual(["f-warsono"]);

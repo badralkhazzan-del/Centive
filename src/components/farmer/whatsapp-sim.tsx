@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { BatteryFull, CheckCheck, ChevronLeft, Mic, Phone, Signal, Store, Video, Wifi } from "lucide-react";
 import type { ChatMessage } from "@/types";
 import { Badge } from "@/components/ui/badge";
-import { Label, Select } from "@/components/ui/input";
+import { Input, Label, Select } from "@/components/ui/input";
 import { HydrationGate } from "@/components/common/gate";
 import { IngredientLabel } from "@/components/common/ingredient";
 import { PageContainer, PageHeader } from "@/components/layout/page";
@@ -126,6 +126,8 @@ function SimulatorBody() {
 
 function ChatPhone({ messages, kopdesName }: { messages: ChatMessage[]; kopdesName: string }) {
   const { t, lang } = useT();
+  const appData = useAppData();
+  const [typedKg, setTypedKg] = useState("");
   const scrollRef = useRef<HTMLDivElement>(null);
   const [initialIds] = useState(() => new Set(messages.map((m) => m.id)));
   useEffect(() => {
@@ -133,6 +135,11 @@ function ChatPhone({ messages, kopdesName }: { messages: ChatMessage[]; kopdesNa
     if (el) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
   }, [messages.length]);
   const pending = [...messages].reverse().find((m) => m.buttons && !m.answered);
+  // When the farmer is asked how much he can supply, he can also type the amount (up to the offer).
+  const askedCommitment = pending?.kind === "ask_partial" ? appData.commitments.find((c) => c.id === pending.commitmentId) : undefined;
+  const maxKg = askedCommitment ? Math.floor(askedCommitment.offeredKgPerWeek) : 0;
+  const typedValue = Number(typedKg);
+  const typedOk = Number.isInteger(typedValue) && typedValue >= 1 && typedValue <= maxKg;
   const showDateFor = new Set(messages.filter((m, i) => i === 0 || m.at.slice(0, 10) !== messages[i - 1].at.slice(0, 10)).map((m) => m.id));
   return (
     <div className="mx-auto w-full max-w-[24rem] rounded-[2.6rem] border-[10px] border-[#1d2420] bg-[#1d2420] shadow-xl" data-tour="farmer-phone" data-testid="farmer-phone">
@@ -230,12 +237,50 @@ function ChatPhone({ messages, kopdesName }: { messages: ChatMessage[]; kopdesNa
               {t.farmer.waitingOffer}
             </p>
           ) : null}
-          <div className="flex items-center gap-2">
-            <div className="flex min-h-11 flex-1 items-center rounded-full bg-white px-4 text-sm text-[#5b6b63]">{t.farmer.replyHint}</div>
-            <span className="flex size-11 items-center justify-center rounded-full bg-[#1f6f4a] text-white" aria-hidden>
-              <Mic className="size-5" />
-            </span>
-          </div>
+          {pending && askedCommitment ? (
+            <form
+              className="flex items-center gap-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!typedOk) return;
+                actions.chatReply(pending.id, String(typedValue));
+                setTypedKg("");
+              }}
+            >
+              <Input
+                type="number"
+                inputMode="numeric"
+                min={1}
+                max={maxKg}
+                step={1}
+                value={typedKg}
+                onChange={(e) => setTypedKg(e.target.value)}
+                placeholder={t.farmer.typeKg}
+                aria-label={t.farmer.typeKg}
+                aria-describedby="typed-kg-hint"
+                className="min-h-11 flex-1 rounded-full bg-white"
+                data-testid="typed-kg"
+              />
+              <button
+                type="submit"
+                disabled={!typedOk}
+                className="min-h-11 rounded-full bg-[#1f6f4a] px-4 text-sm font-semibold text-white disabled:opacity-50"
+                data-testid="typed-kg-send"
+              >
+                {t.farmer.sendKg}
+              </button>
+              <span id="typed-kg-hint" className="sr-only">
+                {t.farmer.kgRange(maxKg)}
+              </span>
+            </form>
+          ) : (
+            <div className="flex items-center gap-2">
+              <div className="flex min-h-11 flex-1 items-center rounded-full bg-white px-4 text-sm text-[#5b6b63]">{t.farmer.replyHint}</div>
+              <span className="flex size-11 items-center justify-center rounded-full bg-[#1f6f4a] text-white" aria-hidden>
+                <Mic className="size-5" />
+              </span>
+            </div>
+          )}
         </div>
       </div>
     </div>

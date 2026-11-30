@@ -61,9 +61,13 @@ describe("Seed data", () => {
     const codes = data.batches.map((b) => b.id);
     expect(new Set(codes).size).toBe(codes.length);
     const d = derive(data);
+    // Commitments are per-week amounts, so the cap is checked against a normal week's demand
+    // (the largest of the 8 weeks); a holiday week has fewer school days and a smaller need.
+    const normalNeed = (kopdesId: string, ingredientId: string) =>
+      Math.max(...[1, 2, 3, 4, 5, 6, 7, 8].map((w) => d.coverage(kopdesId, ingredientId, w).needed));
     for (const c of data.commitments) {
       for (const w of c.weeks) {
-        const needed = d.coverage(c.kopdesId, c.ingredientId, w).needed;
+        const needed = normalNeed(c.kopdesId, c.ingredientId);
         if (needed > 0 && c.weeks.length > 1) {
           const held = data.commitments
             .filter((x) => x.farmerId === c.farmerId && x.kopdesId === c.kopdesId && x.ingredientId === c.ingredientId && x.weeks.includes(w))

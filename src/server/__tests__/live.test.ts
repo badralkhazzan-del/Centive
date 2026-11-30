@@ -56,6 +56,19 @@ describe("live workspaces", () => {
     expect(visible.map((u) => u.name).sort()).toEqual(["Darto", "Siti"]);
   });
 
+  it("lets only the administrator change the shared dishes and prices", async () => {
+    const kitchenInv = await inviteUser(admin, { name: "Dewi", role: "kitchen", entityId: "k-sumbang-1" });
+    const kitchen = await acceptInvite(kitchenInv.token, "dewi@example.com", "kitchen123");
+    const kopdesInv = await inviteUser(admin, { name: "Budi", role: "kopdes", entityId: "kd-karangmulya" });
+    const kopdes = await acceptInvite(kopdesInv.token, "budi@example.com", "kopdes123");
+    const dish = { nameEn: "Test dish", nameId: "Masakan uji", mainIngredientId: "eggs", components: [{ ingredientId: "eggs", gramsPerPortion: { small: 40, large: 50 } }] };
+    const price = [{ ingredientId: "eggs", weekStart: "2026-11-30", priceRpPerKg: 28000 }];
+    await expect(runCommand(kitchen, "saveDish", [dish])).rejects.toBeInstanceOf(CommandError);
+    await expect(runCommand(kopdes, "setPrices", [price, "PIHPS"])).rejects.toBeInstanceOf(CommandError);
+    await runCommand(admin, "saveDish", [dish]);
+    await runCommand(admin, "setPrices", [price, "PIHPS"]);
+  });
+
   it("shows a farmer only their own messages and hides other farmers", async () => {
     const inv = await inviteUser(admin, { name: "Wati", role: "farmer", entityId: "f-wati" });
     const farmer = await acceptInvite(inv.token, "wati@example.com", "farmer123");

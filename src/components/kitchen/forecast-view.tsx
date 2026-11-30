@@ -102,7 +102,6 @@ export function ForecastView() {
           description={`${t.kitchen.forecast.chartHint} ${formatDate(weekStart(d.today, 1), lang)} – ${formatDate(weekStart(d.today, 8), lang)}.`}
           fileName="piringtani-forecast"
           tour="forecast-chart"
-          table={forecastTable}
         >
           <div className="h-80 w-full" role="img" aria-label={t.kitchen.forecast.chartTitle}>
             <ResponsiveContainer width="100%" height="100%">

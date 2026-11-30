@@ -49,7 +49,7 @@ Developed by **Badr Aleen Al-kazan** for the CENTIVE Competition 2026.
 - **Price Shield** (on the Commitment Board): alerts when a market price is 10% or more above its 4-week moving average, or when kitchen demand is more than 25% of the estimated local weekly supply. It suggests spreading purchases over 2 weeks, asking a neighbor Kopdes, or opening the Menu Switch.
 - **Price Band**: each commitment carries a floor (95%) and a ceiling (110%) of the 4-week average price, fixed when the offer is made. The settlement price is clamped inside the band.
 - **Batch Trace QR**: the Kopdes groups accepted produce into a batch with a QR label (`/kopdes/delivery`), the kitchen scans or types the code on receipt (`/kitchen/receive`), and anyone can open the public trace page (`/trace/<code>`).
-- **Payment Clock** (`/kopdes/payments`): delivered, verified by the kitchen, kitchen paid the Kopdes, Kopdes paid the farmers. Anything open past the 7-day SLA is flagged as overdue.
+- **Payment Clock** (`/kopdes/payments`): delivered, verified by the kitchen, kitchen paid the Kopdes, Kopdes paid the farmers. Anything open past the 7-day SLA is flagged as overdue. The farmers of a batch are paid in proportion to what each committed (equal shares if no commitment is found), and the farmer's chat tells the story at each step: offer, reply, delivery received, kitchen paid, payment sent.
 - **Plate Feedback** (`/kitchen/feedback`): leftovers per dish. It feeds the child acceptance part of the Menu Switch score.
 - **Farmer WhatsApp simulator** (`/farmer`): what a farmer sees, with quick-reply buttons.
 - **Regency Impact Dashboard** (`/regency`): local sourcing share, farmers engaged, fill rate, days to farmer payment, price stability, a map and a printable A4 report.
@@ -150,12 +150,12 @@ Without a database URL a deployed site cannot open the platform or create worksp
 | Role | Signs in to | Can change |
 | --- | --- | --- |
 | Administrator (regency / Dinas coordinator) | Everything | All data, people, settings, start over |
-| Kitchen (SPPG) | Kitchen screens | Their kitchen, its menu and calendar, Menu Switch decisions, receipts, kitchen payments, Plate Feedback, the dish library |
-| Kopdes manager | Kopdes screens | Their Kopdes, its farmers (and farmer invites), offers, deliveries, farmer payments, weekly prices |
+| Kitchen (SPPG) | Kitchen screens | Their kitchen, its menu and calendar, Menu Switch decisions, receipts, kitchen payments, Plate Feedback |
+| Kopdes manager | Kopdes screens | Their Kopdes, its farmers (and farmer invites), offers, deliveries, farmer payments |
 | Farmer | Their own inbox (mobile web) | Answers to their own offers |
 | Viewer | Regency dashboard | Nothing (read only) |
 
-Every change is checked on the server against these rules. Farmers only see their own messages and orders; other farmers appear without names or phone numbers. Full phone numbers are visible only to administrators and the farmer's own Kopdes.
+The dish library and the weekly market prices are shared by every kitchen and Kopdes, so only the administrator edits them; kitchens and cooperatives read them. Every change is checked on the server against these rules. Farmers only see their own messages and orders; other farmers appear without names or phone numbers. Full phone numbers are visible only to administrators and the farmer's own Kopdes.
 
 ### Day-to-day use
 

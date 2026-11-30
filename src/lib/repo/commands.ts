@@ -14,7 +14,7 @@ import type {
 } from "@/types";
 import { derive, type Derived } from "@/engines/derive";
 import { formatDate, formatNumber, formatRp, formatWeeks } from "@/engines/format";
-import { allocate, heldByFarmer, type MatchCandidate } from "@/engines/matching";
+import { ACTIVE_STATUSES, allocate, heldByFarmer, type MatchCandidate } from "@/engines/matching";
 import { commitmentBand } from "@/engines/priceBand";
 import { batchCodeFromSeq } from "@/engines/rng";
 import { suggestionKey, toOverride } from "@/engines/substitution";
@@ -287,6 +287,13 @@ export function chatReply(data: AppData, now: Now, messageId: string, value: str
     return next;
   }
 
+  if (msg.kind === "payment" && value === "ack") {
+    return {
+      ...next,
+      chat: [...next.chat, farmerReply(next, farmer.id, "Sudah diterima, matur nuwun 🙏", "Received, thank you 🙏", now)],
+    };
+  }
+
   const commitment = data.commitments.find((c) => c.id === msg.commitmentId);
   if (!commitment) return next;
   const ing = data.ingredients.find((i) => i.id === commitment.ingredientId)!;
@@ -353,8 +360,8 @@ export function chatReply(data: AppData, now: Now, messageId: string, value: str
             from: "kopdes",
             kind: "ask_partial",
             commitmentId: commitment.id,
-            textId: `Baik ${name}. Berapa kg per minggu yang sanggup? (tawaran: ${commitment.offeredKgPerWeek} kg)`,
-            textEn: `Thank you ${name}. How many kg per week can you supply? (offer: ${commitment.offeredKgPerWeek} kg)`,
+            textId: `Baik ${name}. Berapa kg per minggu yang sanggup? (tawaran: ${commitment.offeredKgPerWeek} kg). Pilih tombol atau ketik jumlahnya.`,
+            textEn: `Thank you ${name}. How many kg per week can you supply? (offer: ${commitment.offeredKgPerWeek} kg). Tap a button or type the amount.`,
             buttons: quick.map((v) => ({ label: `${v} kg`, value: String(v) })),
             at: now,
           },
@@ -559,9 +566,26 @@ export function receiveBatch(
     (c) => c.kopdesId === batch.kopdesId && c.ingredientId === batch.ingredientId && batch.farmerIds.includes(c.farmerId) && c.weeks.includes(week),
   );
   const unit = committed ? Math.min(Math.max(derived.price(batch.ingredientId, week), committed.priceBand.floor), committed.priceBand.ceiling) : derived.price(batch.ingredientId, week);
+  const seq = nextSeq(data);
+  const kitchenName = data.kitchens.find((k) => k.id === batch.kitchenId)?.name ?? "";
+  const received: ChatMessage[] = batch.farmerIds.flatMap((fid, i) => {
+    const f = data.farmers.find((x) => x.id === fid);
+    if (!f) return [];
+    return [
+      {
+        id: `chat-rcv-${seq}-${i}`,
+        farmerId: fid,
+        from: "kopdes",
+        kind: "status",
+        textId: `📦 ${honorific(f)} ${f.displayName}, ${ing.nameId.toLowerCase()} batch ${batch.id} sudah diterima ${kitchenName} dan diperiksa. Pembayaran sedang diproses.`,
+        textEn: `📦 ${honorific(f)} ${f.displayName}, your ${ing.nameEn.toLowerCase()} (batch ${batch.id}) was received and checked by ${kitchenName}. Payment is being processed.`,
+        at: now,
+      } satisfies ChatMessage,
+    ];
+  });
   const next: AppData = {
     ...data,
-    seq: nextSeq(data),
+    seq,
     batches: data.batches.map((b) =>
       b.id === batch.id ? { ...b, deliveredAt: now, receivedBy: checks.receivedBy, receivedChecked: true, coldChainChecked: b.coldChainChecked || checks.coldChainChecked } : b,
     ),
@@ -569,6 +593,7 @@ export function receiveBatch(
       ...data.payments,
       { batchId: batch.id, deliveredAt: now, verifiedAt: now, amountRp: Math.round((batch.kg * unit) / 100) * 100 },
     ],
+    chat: [...data.chat, ...received],
   };
   return {
     data: {
@@ -579,10 +604,55 @@ export function receiveBatch(
   };
 }
 
+/**
+ * How a batch's kilograms and money are shared between its farmers: in proportion to what each farmer
+ * committed for that ingredient and week (equal shares when no commitment is found). Amounts are rounded
+ * to Rp 100 and the rounding difference goes to the largest share, so the shares add up to the total.
+ */
+export function batchShares(data: AppData, batch: Batch, totalRp: number): Map<string, { kg: number; amountRp: number }> {
+  const week = Math.max(0, batch.week);
+  const weight = (fid: string) =>
+    data.commitments
+      .filter((c) => c.farmerId === fid && c.kopdesId === batch.kopdesId && c.ingredientId === batch.ingredientId && c.weeks.includes(week) && ACTIVE_STATUSES.has(c.status))
+      .reduce((s, c) => s + c.kgPerWeek, 0);
+  const raw = batch.farmerIds.map((fid) => weight(fid));
+  const weights = raw.every((w) => w > 0) ? raw : batch.farmerIds.map(() => 1);
+  const sum = weights.reduce((a, b) => a + b, 0);
+  const out = batch.farmerIds.map((fid, i) => ({ fid, kg: (batch.kg * weights[i]) / sum, amountRp: Math.round(((totalRp * weights[i]) / sum) / 100) * 100 }));
+  const diff = totalRp - out.reduce((a, b) => a + b.amountRp, 0);
+  if (out.length && diff !== 0) {
+    const biggest = out.reduce((a, b) => (b.amountRp > a.amountRp ? b : a));
+    biggest.amountRp += diff;
+  }
+  return new Map(out.map((o) => [o.fid, { kg: o.kg, amountRp: o.amountRp }]));
+}
+
 export function markKitchenPaid(data: AppData, now: Now, batchId: string): AppData {
   const p = data.payments.find((x) => x.batchId === batchId);
   if (!p || p.kitchenPaidAt || !p.verifiedAt) return data;
-  const next: AppData = { ...data, seq: nextSeq(data), payments: data.payments.map((x) => (x.batchId === batchId ? { ...x, kitchenPaidAt: now } : x)) };
+  const batch = data.batches.find((b) => b.id === batchId);
+  const seq = nextSeq(data);
+  const paidMsgs: ChatMessage[] = (batch?.farmerIds ?? []).flatMap((fid, i) => {
+    const f = data.farmers.find((x) => x.id === fid);
+    if (!f) return [];
+    return [
+      {
+        id: `chat-kp-${seq}-${i}`,
+        farmerId: fid,
+        from: "kopdes",
+        kind: "status",
+        textId: `💳 ${honorific(f)} ${f.displayName}, dapur sudah membayar Kopdes untuk batch ${batchId}. Pembayaran ke Bapak/Ibu segera menyusul.`,
+        textEn: `💳 ${honorific(f)} ${f.displayName}, the kitchen has paid the Kopdes for batch ${batchId}. Your payment follows next.`,
+        at: now,
+      } satisfies ChatMessage,
+    ];
+  });
+  const next: AppData = {
+    ...data,
+    seq,
+    payments: data.payments.map((x) => (x.batchId === batchId ? { ...x, kitchenPaidAt: now } : x)),
+    chat: [...data.chat, ...paidMsgs],
+  };
   return { ...next, auditLog: log(next, now, "kitchen", "kitchen_paid", `${batchId}: kitchen paid Kopdes Rp ${p.amountRp}.`) };
 }
 
@@ -592,17 +662,21 @@ export function markFarmersPaid(data: AppData, now: Now, batchId: string): AppDa
   if (!p || !batch || p.farmerPaidAt || !p.kitchenPaidAt) return data;
   const ing = data.ingredients.find((i) => i.id === batch.ingredientId)!;
   const n = Math.max(1, batch.farmerIds.length);
-  const each = Math.round(p.amountRp / n / 100) * 100;
-  const kgEach = Math.round((batch.kg / n) * 10) / 10;
-  const messages: ChatMessage[] = batch.farmerIds.map((fid, i) => ({
-    id: `chat-pay-${data.seq + 1}-${i}`,
-    farmerId: fid,
-    from: "kopdes",
-    kind: "payment",
-    textId: `💸 Pembayaran ${formatRp(each, "id")} untuk ${ing.nameId.toLowerCase()} ${formatNumber(kgEach, "id", kgEach % 1 ? 1 : 0)} kg (batch ${batchId}) sudah ditransfer. Terima kasih!`,
-    textEn: `💸 Payment of ${formatRp(each, "en")} for ${formatNumber(kgEach, "en", kgEach % 1 ? 1 : 0)} kg of ${ing.nameEn.toLowerCase()} (batch ${batchId}) has been transferred. Thank you!`,
-    at: now,
-  }));
+  const shares = batchShares(data, batch, p.amountRp);
+  const messages: ChatMessage[] = batch.farmerIds.map((fid, i) => {
+    const share = shares.get(fid) ?? { kg: batch.kg / n, amountRp: Math.round(p.amountRp / n / 100) * 100 };
+    const kgEach = Math.round(share.kg * 10) / 10;
+    return {
+      id: `chat-pay-${data.seq + 1}-${i}`,
+      farmerId: fid,
+      from: "kopdes",
+      kind: "payment",
+      textId: `💸 Pembayaran ${formatRp(share.amountRp, "id")} untuk ${ing.nameId.toLowerCase()} ${formatNumber(kgEach, "id", kgEach % 1 ? 1 : 0)} kg (batch ${batchId}) sudah ditransfer. Terima kasih!`,
+      textEn: `💸 Payment of ${formatRp(share.amountRp, "en")} for ${formatNumber(kgEach, "en", kgEach % 1 ? 1 : 0)} kg of ${ing.nameEn.toLowerCase()} (batch ${batchId}) has been transferred. Thank you!`,
+      buttons: [{ label: "👍 Sudah diterima, terima kasih", value: "ack" }],
+      at: now,
+    } satisfies ChatMessage;
+  });
   const next: AppData = {
     ...data,
     seq: nextSeq(data),

@@ -61,18 +61,24 @@ export default function RegencyMapInner({ nodes, links, onTilesFailed }: { nodes
           <Tooltip sticky>{l.label}</Tooltip>
         </Polyline>
       ))}
-      {nodes.map((n) => (
+      {nodes.map((n) => {
+        // Cooperatives are labelled on the left, kitchens on the right. A kitchen sitting right next to
+        // another marker is labelled below its dot instead, so its label does not cover that marker.
+        const crowded = nodes.some((o) => o.id !== n.id && Math.abs(o.lat - n.lat) < 0.012 && Math.abs(o.lng - n.lng) < 0.012);
+        const below = n.kind === "kitchen" && crowded;
+        return (
         <CircleMarker
           key={n.id}
           center={[n.lat, n.lng]}
           radius={n.kind === "kopdes" ? 13 : 10}
           pathOptions={{ color: "#ffffff", weight: 3, fillColor: n.kind === "kopdes" ? "#1f6f4a" : "#e3a21a", fillOpacity: 1 }}
         >
-          <Tooltip permanent direction={n.kind === "kopdes" ? "top" : "bottom"} offset={[0, n.kind === "kopdes" ? -12 : 10]}>
+          <Tooltip permanent direction={n.kind === "kopdes" ? "left" : below ? "bottom" : "right"} offset={n.kind === "kopdes" ? [-14, 0] : below ? [0, 12] : [12, 0]}>
             {n.name}
           </Tooltip>
         </CircleMarker>
-      ))}
+        );
+      })}
     </MapContainer>
   );
 }

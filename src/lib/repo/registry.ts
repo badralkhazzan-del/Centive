@@ -188,12 +188,13 @@ export const COMMANDS: Record<string, CommandSpec> = {
     run: (d, now, [id]) => ({ data: manage.deleteFarmer(d, now, s(id)) }),
   },
   saveIngredient: { roles: [], scope: () => ({}), run: (d, now, [input]) => ({ data: manage.saveIngredient(d, now, input as manage.IngredientInput) }) },
+  // Shared libraries (market prices, dish recipes) are administrator-only: one list serves every kitchen and Kopdes.
   setPrices: {
-    roles: ["kopdes"],
+    roles: [],
     scope: () => ({}),
     run: (d, now, [entries, source]) => ({ data: manage.setPrices(d, now, Array.isArray(entries) ? (entries as manage.PriceEntry[]) : [], s(source) === "PLACEHOLDER" ? "PLACEHOLDER" : "PIHPS") }),
   },
-  saveDish: { roles: ["kitchen"], scope: () => ({}), run: (d, now, [input]) => ({ data: manage.saveDish(d, now, input as manage.DishInput) }) },
+  saveDish: { roles: [], scope: () => ({}), run: (d, now, [input]) => ({ data: manage.saveDish(d, now, input as manage.DishInput) }) },
   setMenuDay: {
     roles: ["kitchen"],
     scope: (_d, [kitchenId]) => ({ kitchenId: s(kitchenId) }),
@@ -209,7 +210,6 @@ export function allowed(actor: Actor, entityId: string | null, name: string, dat
   if (!spec) return false;
   if (actor === "admin") return true;
   if (!spec.roles.includes(actor) || !entityId) return false;
-  // Shared libraries (prices, dishes) carry no scope: any Kopdes or kitchen user may edit them.
   const scope = spec.scope(data, args);
   if (actor === "kitchen") return scope.kitchenId === undefined ? scope.kopdesId === undefined && scope.farmerId === undefined : scope.kitchenId === entityId;
   if (actor === "kopdes") return scope.kopdesId === undefined ? scope.kitchenId === undefined && scope.farmerId === undefined : scope.kopdesId === entityId;

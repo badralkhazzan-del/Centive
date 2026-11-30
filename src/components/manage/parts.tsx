@@ -34,8 +34,9 @@ export function usePermissions() {
     canEditKitchen: (id?: string) => role === "admin" || (role === "kitchen" && id === own),
     canEditKopdes: (id?: string) => role === "admin" || (role === "kopdes" && id === own),
     canEditFarmersOf: (kopdesId?: string) => role === "admin" || (role === "kopdes" && kopdesId === own),
-    canEditLibrary: role === "admin" || role === "kitchen" || role === "kopdes",
-    canEditPrices: role === "admin" || role === "kopdes",
+    // Dishes and market prices are one list shared by every kitchen and Kopdes, so only the administrator edits them.
+    canEditLibrary: role === "admin",
+    canEditPrices: role === "admin",
     canEditIngredients: role === "admin",
   };
 }
