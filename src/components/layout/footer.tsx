@@ -20,6 +20,7 @@ export function AppFooter() {
             <div className="space-y-1">
               <p className="font-semibold text-foreground">{t.footer.team}</p>
               <p>{t.footer.competition}</p>
+              <p data-testid="footer-copyright">{t.footer.copyright}</p>
               {fictional ? (
                 <p>
                   <span className="mr-2 rounded-full bg-accent-soft px-2 py-0.5 text-xs font-bold text-accent-strong">{t.common.sampleData}</span>

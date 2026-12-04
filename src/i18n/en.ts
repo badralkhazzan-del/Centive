@@ -116,6 +116,7 @@ export const en = {
   footer: {
     team: "Developed by Badr Aleen Al-kazan",
     competition: "CENTIVE Competition 2026 · Digital Information System Development",
+    copyright: "© 2026 Badr Aleen Al-kazan. All rights reserved.",
     dataSources: "Data sources",
     privacy: "Data & privacy",
   },

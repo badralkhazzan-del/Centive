@@ -116,6 +116,7 @@ export const id: Dict = {
   footer: {
     team: "Dikembangkan oleh Badr Aleen Al-kazan",
     competition: "CENTIVE Competition 2026 · Pengembangan Sistem Informasi Digital",
+    copyright: "© 2026 Badr Aleen Al-kazan. Hak cipta dilindungi.",
     dataSources: "Sumber data",
     privacy: "Data & privasi",
   },
